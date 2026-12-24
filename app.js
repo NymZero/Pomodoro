@@ -1,9 +1,9 @@
 import {
   DEFAULT_SETTINGS, FIELDS, PHASES, PRESETS, advanceSession, pauseSession, readySession,
   remainingTime, restoreState, settleSession, startSession,
-} from './timer.js';
+} from './timer.js?v=2';
 import { enableSound, playSound } from './suoni.js';
-import { createRadio } from './radio.js';
+import { createRadio } from './radio.js?v=2';
 
 const STORAGE_KEY = 'tempo-pomodoro-v1';
 const DECORATIONS_KEY = 'tempo-decorazioni';
@@ -207,9 +207,18 @@ function sync(refresh = false) {
     byId('enable-sound').hidden = true;
     state.session = next;
     persist();
-    notify(next.phase === 'work' ? 'Pausa finita. Si riparte?' : 'Lavoro finito. È ora della pausa.');
-    if (!document.hidden && now - previous.deadline < 5000) {
-      playSound(previous.phase).then(played => {
+    const automatic = next.status === 'running';
+    const transition = automatic ? next.deadline - next.duration : previous.deadline;
+    if (automatic) {
+      const phase = next.phase === 'work'
+        ? 'Pomodoro ' + (next.completed + 1) + ' di ' + state.settings.rounds
+        : PHASES[next.phase].label;
+      notify(phase + ' in corso.');
+    } else {
+      notify(next.phase === 'work' ? 'Pausa finita. Si riparte?' : 'Lavoro finito. È ora della pausa.');
+    }
+    if (!document.hidden && now - transition < 5000) {
+      playSound(next.phase === 'work' ? 'rest' : 'work').then(played => {
         if (!played) byId('enable-sound').hidden = false;
       }).catch(() => notify('Audio non disponibile. Riprova da Durate.'));
     }

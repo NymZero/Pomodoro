@@ -12,7 +12,7 @@
   <link rel="icon" type="image/png" sizes="192x192" href="./pomodoro-192.png">
   <link rel="manifest" href="./app.webmanifest?v=2">
   <link rel="stylesheet" href="./stile.css">
-  <script type="module" src="./app.js"></script>
+  <script type="module" src="./app.js?v=2"></script>
 </head>
 <body>
   <div class="shell">
@@ -168,8 +168,9 @@
 
         <label class="auto-break">
           <input type="checkbox" id="auto-break">
-          <span>Avvia le pause in automatico</span>
+          <span>Avvia lavoro e pause in automatico</span>
         </label>
+        <p class="settings-note">Dopo la pausa lunga parte un nuovo ciclo.</p>
         <p id="settings-note" class="settings-note" hidden>La durata attuale resta valida fino alla fine della fase.</p>
         <fieldset class="presets alerts">
           <legend>Prova i suoni</legend>

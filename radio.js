@@ -1,4 +1,4 @@
-import { PHASES, remainingTime } from './timer.js';
+import { PHASES, remainingTime } from './timer.js?v=2';
 import { createDisplay } from './boombox.js';
 
 // Keep the normal media element for iOS lock-screen playback. A scoped
@@ -217,7 +217,11 @@ export function createRadio({ refresh, setRunning, notify }) {
     if (!station) return;
     if (session.status === 'running') standalone = false;
     const key = standalone ? station.id + '/solo' : [station.id, session.phase, session.duration].join('/');
-    if ((!standalone && session.status === 'ready') || track !== key) release();
+    // Safari can wake up in another work phase with the same duration.
+    // A finished track must then be replaced even when its key matches.
+    const crossedDeadline = previous?.status === 'running' && session.status === 'running'
+      && previous.deadline !== session.deadline && previous.deadline <= Date.now();
+    if ((!standalone && session.status === 'ready') || track !== key || crossedDeadline) release();
     const start = playRequested || !source || (!standalone && previous?.status !== 'running');
     playRequested = false;
     if (standalone || session.status === 'running') {

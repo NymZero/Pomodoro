@@ -52,13 +52,22 @@ export function advanceSession(session, settings, finished = false) {
 export function settleSession(session, settings, now) {
   if (session.status !== 'running' || now < session.deadline) return session;
 
-  let next = advanceSession(session, settings, true);
-  if (session.phase === 'work' && settings.autoBreak) {
-    // A scheduled break begins at the original deadline, even when Safari wakes late.
-    next = startSession(next, session.deadline);
-    if (now >= next.deadline) next = advanceSession(next, settings, true);
+  if (!settings.autoBreak) return advanceSession(session, settings, true);
+
+  // Keep the stored autoBreak preference. Anchor each new phase to the
+  // previous deadline so a suspended tab catches up without drifting.
+  let current = session;
+  while (now >= current.deadline) {
+    let start = current.deadline;
+    if (current.phase === 'longRest') {
+      // The next phase starts a fresh cycle. Skip whole cycles in one step.
+      const cycle = (settings.rounds * settings.work
+        + (settings.rounds - 1) * settings.rest + settings.longRest) * MINUTE;
+      start += Math.floor((now - start) / cycle) * cycle;
+    }
+    current = startSession(advanceSession(current, settings, true), start);
   }
-  return next;
+  return current;
 }
 
 export function restoreState(saved) {

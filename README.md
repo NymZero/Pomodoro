@@ -10,6 +10,8 @@ A retro synthwave Pomodoro timer with built-in radio, pixel art animations, and 
 2. Tap **Avvia** (Start). If you close the page, reopen it in the same browser to pick up where you left off. The timer calculates how much time is left using the saved end time.
 3. Open **Radio** to choose Pomodoro FM, Pioggia (Rain), Synthwave Chill, or Lo-Fi Study. Turn on **Decorazioni** (Decorations) and tap the radio next to the cat to listen even when the timer is idle.
 
+Enable **Avvia lavoro e pause in automatico** in **Durate** to alternate focus sessions and breaks automatically. After the long break, a new cycle starts immediately. Tap **Pausa** to pause the timer at any point.
+
 On iPhone, open the site in Safari and choose **Share → Add to Home Screen** for quick access.
 
 ## Audio and notifications

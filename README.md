@@ -1,25 +1,35 @@
 # Pomodoro
-A retro synthwave Pomodoro timer with integrated radio, pixel art animations and customizable focus sessions. Optimized for iPhone.
 
-[Apri Pomodoro](https://nymzero.github.io/Pomodoro/)
+A retro synthwave Pomodoro timer with built-in radio, pixel art animations, and customizable focus sessions. Designed for iPhone in portrait and landscape. The app interface is in Italian.
 
-## Come si usa
+[Open Pomodoro](https://nymzero.github.io/Pomodoro/)
 
-- Scegli un preset in **Durate** oppure imposta i minuti di lavoro, la lunghezza delle pause e il numero di Pomodori per ciclo.
-- Tocca **Avvia**. La sessione viene salvata in questo browser. Se riapri la pagina, il timer calcola il tempo rimasto.
-- Apri **Radio** per scegliere Pomodoro FM, Pioggia, Synthwave Chill o Lo-Fi Study. Con le decorazioni attive puoi anche toccare la radio accanto al gatto per ascoltare musica a timer fermo.
-- Su iPhone, apri il sito in Safari e scegli **Condividi → Aggiungi alla schermata Home**.
+## Getting started
 
-Pomodoro FM usa una selezione di nove brani strumentali in rotazione. Il primo caricamento della stazione richiede circa 24 MB. Il lettore di sistema può mostrare fase e avanzamento mentre la radio è attiva. Le funzioni disponibili dipendono dal browser e dal sistema operativo.
+1. Open **Durate** (Durations) to choose a preset or set your focus time, break lengths, and number of Pomodoros per cycle.
+2. Tap **Avvia** (Start). If you close the page, reopen it in the same browser to pick up where you left off. The timer calculates how much time is left using the saved end time.
+3. Open **Radio** to choose Pomodoro FM, Pioggia (Rain), Synthwave Chill, or Lo-Fi Study. Turn on **Decorazioni** (Decorations) and tap the radio next to the cat to listen even when the timer is idle.
 
-Per gli avvisi sonori tieni la pagina in primo piano. Il sito statico non invia notifiche push. Le sessioni restano nel browser in cui le hai avviate.
+On iPhone, open the site in Safari and choose **Share → Add to Home Screen** for quick access.
 
-## Sviluppo
+## Audio and notifications
 
-Il sito usa HTML, CSS e JavaScript senza dipendenze di compilazione. Dalla cartella del repository esegui `python3 -m http.server 8000 --bind 127.0.0.1` e apri [localhost](http://127.0.0.1:8000/). Per pubblicarlo su GitHub Pages seleziona il ramo `main` e la cartella `/ (root)`.
+Pomodoro FM plays nine instrumental tracks in rotation. The first download uses about 24 MB. While the radio is playing, your device’s media controls may show the current phase and timer progress. Support varies by browser and operating system.
 
-Il service worker in `sw.js` risponde alle richieste di intervalli audio con segmenti degli MP3 locali. Le tracce usano frame indipendenti di 384 byte a 48 kHz e 128 kb/s. I file `livelli-*.txt` contengono i livelli delle dieci bande dell'equalizzatore, campionati ogni 48 ms.
+Keep the page in the foreground with the volume up to hear end-of-session alerts. The static site does not send push notifications. Sessions are stored locally in the browser where you started them.
 
-## Licenza
+## Development
 
-Progetto di **NymZero**, distribuito con [licenza MIT](LICENSE). Il carattere Pixelify Sans è distribuito con la [SIL Open Font License](fonts/PixelifySans-OFL.txt).
+Pomodoro uses HTML, CSS, and JavaScript. No build step is required. From the repository root, run
+
+```sh
+python3 -m http.server 8000 --bind 127.0.0.1
+```
+
+Open [the local site](http://127.0.0.1:8000/) in your browser. To deploy with GitHub Pages, select **Deploy from a branch** in **Settings → Pages**, then choose the `main` branch and the `/ (root)` folder.
+
+The service worker in `sw.js` serves audio byte ranges from the bundled MP3 files to match the length of each timer phase. The tracks use independent 384-byte frames at 48 kHz and 128 kb/s. The `livelli-*.txt` files store levels for the ten equalizer bands, sampled every 48 ms.
+
+## License
+
+Created by **NymZero** and released under the [MIT License](LICENSE). The Pixelify Sans typeface is distributed under the [SIL Open Font License](fonts/PixelifySans-OFL.txt).

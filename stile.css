@@ -1011,6 +1011,11 @@ dialog::backdrop { background: #090617b8; }
   border-color: var(--cyan);
   background: #193744;
 }
+#open-radio[data-loading] { color: #ffd980; border-color: #ffd980; }
+@media (prefers-reduced-motion: no-preference) {
+  #open-radio[data-loading] svg { animation: radio-loading .6s alternate infinite; }
+  @keyframes radio-loading { to { opacity: .4; } }
+}
 #open-radio[data-playing] {
   color: #b6fff3;
   box-shadow: 0 0 14px #64fce65c, inset 0 0 9px #8bf8eb30;

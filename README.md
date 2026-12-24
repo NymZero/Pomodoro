@@ -16,7 +16,7 @@ On iPhone, open the site in Safari and choose **Share → Add to Home Screen** f
 
 ## Audio and notifications
 
-Pomodoro FM plays nine instrumental tracks in rotation. The first download uses about 24 MB. While the radio is playing, your device’s media controls may show the current phase and timer progress. Support varies by browser and operating system.
+Pomodoro FM plays nine instrumental tracks in rotation. On GitHub Pages, the player starts with a small section of the mix. A complete rotation uses about 24 MB. While the radio is playing, your device’s media controls may show the current phase and timer progress. Support varies by browser and operating system.
 
 Keep the page in the foreground with the volume up to hear end-of-session alerts. The static site does not send push notifications. Sessions are stored locally in the browser where you started them.
 
@@ -30,7 +30,7 @@ python3 -m http.server 8000 --bind 127.0.0.1
 
 Open [the local site](http://127.0.0.1:8000/) in your browser. To deploy with GitHub Pages, select **Deploy from a branch** in **Settings → Pages**, then choose the `main` branch and the `/ (root)` folder.
 
-The service worker in `sw.js` serves audio byte ranges from the bundled MP3 files to match the length of each timer phase. The tracks use independent 384-byte frames at 48 kHz and 128 kb/s. The `livelli-*.txt` files store levels for the ten equalizer bands, sampled every 48 ms.
+The service worker in `sw.js` serves audio byte ranges from the bundled MP3 files to match the length of each timer phase. The FM stream requests 12-second blocks and shares them across playback and seek requests. Browsers can play the original MP3 directly during a service worker update. On servers that ignore byte ranges, the worker falls back to the full file. The tracks use independent 384-byte frames at 48 kHz and 128 kb/s. The `livelli-*.txt` files store levels for the ten equalizer bands, sampled every 48 ms.
 
 ## License
 

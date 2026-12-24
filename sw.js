@@ -1,6 +1,9 @@
-// Adapt static MP3s to a seekable phase without a backend. The browser
-// loads only the station in use, then serves ranges from the original Blob.
+// Adapt static MP3s to a seekable phase without a backend.
 const clips = new Map();
+const fmSize = 63000 * 384;
+const blockSize = 500 * 384; // 12 seconds of audio.
+const blocks = new Map();
+let fullMix;
 self.addEventListener('install', event => event.waitUntil(self.skipWaiting()));
 self.addEventListener('activate', event => event.waitUntil(self.clients.claim()));
 
@@ -10,6 +13,64 @@ async function load(id) {
   const clip = await response.blob();
   if (!clip.size || clip.size % 384) throw new Error('Invalid MP3');
   return clip;
+}
+
+// Fetch only the part of the rotation needed now. Safari can probe a file
+// with a two-byte request, then ask for the same data in a larger range.
+async function fetchBlock(start) {
+  if (fullMix) return (await fullMix).subarray(start, start + blockSize);
+  const end = Math.min(start + blockSize, fmSize) - 1;
+  const response = await fetch(new URL('fm.mp3', self.registration.scope), {
+    headers: { Range: 'bytes=' + start + '-' + end }
+  });
+  // Basic static servers may ignore Range. Keep serving Safari valid 206
+  // responses even there, using the full download only in this case.
+  if (response.status === 200) {
+    if (!fullMix) {
+      fullMix = response.arrayBuffer().then(buffer => {
+        if (buffer.byteLength !== fmSize) throw new Error('Invalid station size');
+        return new Uint8Array(buffer);
+      }).catch(error => {
+        fullMix = null;
+        throw error;
+      });
+    } else {
+      response.body?.cancel();
+    }
+    return (await fullMix).subarray(start, end + 1);
+  }
+  if (response.status !== 206 ||
+      response.headers.get('Content-Range') !== 'bytes ' + start + '-' + end + '/' + fmSize) {
+    await response.body?.cancel();
+    throw new Error('Station range unavailable');
+  }
+  const block = new Uint8Array(await response.arrayBuffer());
+  if (block.length !== end - start + 1) throw new Error('Incomplete station range');
+  return block;
+}
+
+function fmStream(firstFrame, cursor, end) {
+  let cancelled = false;
+  return new ReadableStream({
+    async pull(controller) {
+      const offset = (firstFrame * 384 + cursor) % fmSize;
+      const start = offset - offset % blockSize;
+      if (!blocks.has(start)) {
+        blocks.set(start, fetchBlock(start).catch(error => {
+          blocks.delete(start);
+          throw error;
+        }));
+      }
+      const block = await blocks.get(start);
+      if (cancelled) return;
+      const from = offset - start;
+      const count = Math.min(block.length - from, end + 1 - cursor);
+      controller.enqueue(block.slice(from, from + count));
+      cursor += count;
+      if (cursor > end) controller.close();
+    },
+    cancel() { cancelled = true; }
+  });
 }
 
 async function radio(request, id, firstFrame, minutes) {
@@ -33,6 +94,7 @@ async function radio(request, id, firstFrame, minutes) {
   headers.set('Content-Length', end - start + 1);
   const init = {headers, status:range ? 206 : 200};
   if (request.method === 'HEAD') return new Response(null, init);
+  if (id === 'fm') return new Response(fmStream(firstFrame, start, end), init);
   if (!clips.has(id)) clips.set(id, load(id).catch(error => {
     clips.delete(id);
     throw error;

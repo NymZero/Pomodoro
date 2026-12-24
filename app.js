@@ -3,7 +3,7 @@ import {
   remainingTime, restoreState, settleSession, startSession,
 } from './timer.js?v=2';
 import { enableSound, playSound } from './suoni.js';
-import { createRadio } from './radio.js?v=3';
+import { createRadio } from './radio.js?v=4';
 
 const STORAGE_KEY = 'tempo-pomodoro-v1';
 const DECORATIONS_KEY = 'tempo-decorazioni';

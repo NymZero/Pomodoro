@@ -3,8 +3,9 @@ import { createDisplay } from './boombox.js';
 
 // Keep the normal media element for iOS lock-screen playback. A scoped
 // service worker handles phase-length streams when available.
+const worker = new URL('./sw.js?v=4', import.meta.url);
 if ('serviceWorker' in navigator) {
-  navigator.serviceWorker.register('./sw.js').catch(() => {});
+  navigator.serviceWorker.register(worker.href, { updateViaCache: 'none' }).catch(() => {});
 }
 
 // Each local clip is a headerless 128 kb/s CBR MP3 with independent
@@ -38,7 +39,7 @@ export function createRadio({ refresh, setRunning, notify }) {
   } catch { /* The in-memory choice is sufficient for this page. */ }
   let standalone = false;
   let direct = false;
-  let firstFrame = 0;
+  let playing = false;
   let station, session, rounds, source, track, title;
   let waiting = false;
   let playRequested = false;
@@ -58,11 +59,15 @@ export function createRadio({ refresh, setRunning, notify }) {
       : 'Scegli una stazione. La radio parte con il timer e si ferma quando lo metti in pausa.';
     off.disabled = !station;
     open.toggleAttribute('data-active', !!station);
-    const audible = !!station && (running || standalone) && !audio.paused;
-    open.toggleAttribute('data-playing', audible);
-    boombox.setAttribute('aria-pressed', String(audible));
-    boombox.setAttribute('aria-label', audible ? 'Spegni la radio' : 'Accendi la radio');
-    open.setAttribute('aria-label', station ? 'Radio · ' + station.name : 'Radio');
+    const active = !!station && (running || standalone) && !audio.paused && !signalFor;
+    const loading = active && !playing;
+    if (loading) hint.textContent = 'Carico ' + station.name + '…';
+    open.toggleAttribute('data-playing', active && playing);
+    open.toggleAttribute('data-loading', loading);
+    boombox.setAttribute('aria-pressed', String(active && playing));
+    boombox.setAttribute('aria-label', loading ? 'Annulla caricamento radio' :
+      active ? 'Spegni la radio' : 'Accendi la radio');
+    open.setAttribute('aria-label', loading ? hint.textContent : station ? 'Radio · ' + station.name : 'Radio');
     stations.forEach(button => button.setAttribute('aria-pressed', String(station?.id === button.dataset.station)));
   }
 
@@ -93,7 +98,7 @@ export function createRadio({ refresh, setRunning, notify }) {
     for (const button of stations) button.querySelector('img').src = cover(button.dataset.station);
     waiting = true;
     message.hidden = false;
-    message.textContent = 'Carico le stazioni…';
+    message.textContent = 'Carico Pioggia, Synthwave e Lo-Fi…';
     await Promise.all(localStations.map(load));
     message.hidden = clips.size === localStations.length;
     waiting = false;
@@ -107,10 +112,10 @@ export function createRadio({ refresh, setRunning, notify }) {
   function align() {
     if (standalone || !source || !audio.readyState || audio.ended || session.status === 'ready') return;
     const elapsed = position();
-    // Direct MP3 playback is also available on first load, before the
-    // service worker controls the page, or if service workers are disabled.
-    const target = direct ? (elapsed + firstFrame * .024) % audio.duration : elapsed;
-    if (!signalFor && audio.duration >= target && Math.abs(audio.currentTime - target) > 0.45) {
+    // Do not keep moving the seek target while Safari is buffering.
+    const target = direct ? elapsed % audio.duration : elapsed;
+    if (!signalFor && !audio.seeking && audio.readyState >= 2 &&
+        audio.duration >= target && Math.abs(audio.currentTime - target) > 0.45) {
       audio.currentTime = target;
     }
     media?.setPositionState?.({ duration: session.duration / 1000, position: elapsed, playbackRate: 1 });
@@ -154,6 +159,7 @@ export function createRadio({ refresh, setRunning, notify }) {
   }
 
   function release() {
+    playing = false;
     clearTimeout(endCheck);
     clearTimeout(networkTimeout);
     clearTimeout(signalTimeout);
@@ -184,6 +190,7 @@ export function createRadio({ refresh, setRunning, notify }) {
 
   function play() {
     const current = source;
+    if (station.id === 'fm' && !signalFor) watchStartup();
     audio.play().catch(error => {
       if (current === source && error.name !== 'AbortError') failed(error);
     });
@@ -224,6 +231,7 @@ export function createRadio({ refresh, setRunning, notify }) {
       return;
     }
     if (!direct && error.name !== 'NotAllowedError') {
+      playing = false;
       if (source.startsWith('blob:')) URL.revokeObjectURL(source);
       direct = true;
       source = './' + station.id + '.mp3';
@@ -231,6 +239,7 @@ export function createRadio({ refresh, setRunning, notify }) {
       display(station.id);
       audio.src = source;
       play();
+      updatePanel();
       return;
     }
     if (station.id === 'fm' && error.name !== 'NotAllowedError' && clips.has('synth')) {
@@ -272,11 +281,15 @@ export function createRadio({ refresh, setRunning, notify }) {
       if (!source) {
         track = key;
         const duration = standalone ? 25 * 60000 : session.duration;
-        firstFrame = station.id === 'fm'
+        const firstFrame = station.id === 'fm'
           ? Math.floor((standalone ? Date.now() : session.deadline - session.duration) / 24)
           : 0;
         direct = false;
-        if (navigator.serviceWorker?.controller && (!standalone || station.id === 'fm')) {
+        // On install or update, keep the first tap usable even if an old
+        // worker still controls the page. Direct playback starts at the head.
+        const controller = navigator.serviceWorker?.controller;
+        const streamed = station.id === 'fm' ? controller?.scriptURL === worker.href : controller && !standalone;
+        if (streamed) {
           source = './radio/' + station.id + '/' + firstFrame + '/' + duration / 60000 + '.mp3';
         } else if (clips.has(station.id)) {
           const clip = clips.get(station.id);
@@ -308,19 +321,33 @@ export function createRadio({ refresh, setRunning, notify }) {
   });
   audio.addEventListener('loadedmetadata', align);
   audio.addEventListener('durationchange', align);
-  audio.addEventListener('waiting', () => {
-    if (signalFor || station?.id !== 'fm') return;
+  function watchStartup() {
     clearTimeout(networkTimeout);
     networkTimeout = setTimeout(() => {
-      if (station?.id === 'fm' && !audio.paused && audio.readyState < 3) failed(new Error());
+      if (!signalFor && station?.id === 'fm' && !audio.paused && !playing) failed(new Error());
     }, 12000);
+  }
+  audio.addEventListener('waiting', () => {
+    playing = false;
+    updatePanel();
+    if (!signalFor && station?.id === 'fm' && !audio.paused) watchStartup();
   });
-  audio.addEventListener('playing', () => {
+  function started() {
+    if (!source || playing || audio.paused || audio.ended || audio.seeking || audio.readyState < 2) return;
+    playing = true;
     clearTimeout(networkTimeout);
     updatePanel();
     describe();
+  }
+  // WebKit can resume after a seek with only a timeupdate event.
+  for (const event of ['playing', 'seeked', 'timeupdate']) audio.addEventListener(event, started);
+  audio.addEventListener('pause', () => {
+    if (audio.paused) {
+      playing = false;
+      clearTimeout(networkTimeout);
+      updatePanel();
+    }
   });
-  audio.addEventListener('pause', updatePanel);
   audio.addEventListener('error', () => { if (audio.error && audio.src === new URL(source, location.href).href) failed(audio.error); });
   audio.addEventListener('ended', () => {
     if (!audio.ended) return;

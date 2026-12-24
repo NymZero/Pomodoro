@@ -1,0 +1,189 @@
+<!doctype html>
+<html lang="it">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="theme-color" content="#120e23">
+  <meta name="description" content="Un timer pomodoro con durate personalizzabili e ripresa della sessione.">
+  <meta name="author" content="NymZero">
+  <title>Pomodoro · Timer</title>
+  <link rel="manifest" href="./app.webmanifest">
+  <link rel="apple-touch-icon" href="./pomodoro.png">
+  <link rel="icon" href="./pomodoro.png">
+  <link rel="stylesheet" href="./stile.css">
+  <script type="module" src="./app.js"></script>
+</head>
+<body>
+  <div class="shell">
+    <header class="masthead">
+      <div class="brand">
+        <span class="brand-mark" aria-hidden="true"></span>
+        <h1>Pomodoro</h1>
+      </div>
+      <div class="tools">
+        <button class="settings-button scene-button" id="open-radio" type="button"
+          aria-label="Radio" title="Radio" aria-haspopup="dialog">
+          <svg width="26" height="26" viewBox="0 0 26 26" fill="currentColor" aria-hidden="true">
+            <path d="M4 7h3V5h5V3h5V1h4v2h-4v2h-5v2H9v1h14v2h2v13H1V10h2V8h1z"/>
+            <path fill="#261b3b" d="M4 11h18v3H4zm1 5h6v5H5zm9 1h7v2h-7z"/>
+            <path fill="#ff9acf" d="M16 10h2v5h-2z"/>
+          </svg>
+        </button>
+        <button class="settings-button scene-button" id="decorations" type="button"
+          aria-label="Decorazioni" title="Decorazioni" aria-pressed="false">
+          <span class="sparkles" aria-hidden="true"></span>
+        </button>
+        <button class="settings-button" id="open-settings" type="button" aria-haspopup="dialog">
+          <span class="sliders" aria-hidden="true"></span><span class="duration-label">Durate</span>
+        </button>
+      </div>
+    </header>
+
+    <main class="workspace">
+      <div class="phases" role="group" aria-label="Fase del timer">
+        <button type="button" data-phase="work" aria-pressed="true">Lavoro</button>
+        <button type="button" data-phase="rest" aria-pressed="false">Pausa</button>
+        <button type="button" data-phase="longRest" aria-pressed="false">Pausa lunga</button>
+      </div>
+
+      <section class="console" aria-label="Timer pomodoro">
+        <div class="screen">
+          <div class="screen-meta">
+            <span id="phase-label">LAVORO</span>
+            <span class="timer-status"><span class="lamp" aria-hidden="true"></span><span id="timer-status">PRONTO</span></span>
+          </div>
+          <div class="clock" id="clock" role="timer">
+            <span class="sr-only" id="clock-text">25 minuti e 0 secondi</span>
+            <span id="digits" class="digits" aria-hidden="true">25:00</span>
+          </div>
+          <div class="landscape" aria-hidden="true">
+            <div class="sun"></div>
+            <div class="ridge ridge-back"></div>
+            <div class="ridge ridge-front"></div>
+            <div class="grid-floor"></div>
+          </div>
+          <div class="meter" aria-hidden="true"><div class="meter-fill"></div></div>
+        </div>
+
+        <div class="controls">
+          <button class="start" type="button" id="start">
+            <span class="play-icon" aria-hidden="true"></span><span id="start-label">Avvia</span>
+          </button>
+          <button class="aux" type="button" id="reset">
+            <span class="control-icon" aria-hidden="true">↻</span>Da capo
+          </button>
+          <button class="aux" type="button" id="skip">
+            <span class="skip-icon" aria-hidden="true"></span>Salta
+          </button>
+        </div>
+      </section>
+
+      <section class="cycle" aria-labelledby="cycle-title">
+        <div class="cycle-copy">
+          <h2 id="cycle-title">Ciclo di lavoro</h2>
+          <span id="cycle-total" class="cycle-total">0 / 4</span>
+          <button type="button" class="reset-cycle" id="reset-cycle" disabled>Azzera ciclo</button>
+        </div>
+        <div class="cycle-marks" id="cycle-marks" aria-hidden="true"></div>
+      </section>
+
+      <p class="sr-only" id="announcement" role="status"></p>
+      <button type="button" class="settings-button" id="enable-sound" hidden>Riattiva i suoni su questa pagina</button>
+      <p class="notice" id="notice" role="status" hidden></p>
+      <p class="storage-message" id="storage-message" hidden>Safari non consente di salvare la sessione in questa scheda.</p>
+    </main>
+  </div>
+
+  <div class="city-controls">
+    <button id="boombox" type="button" aria-label="Accendi la radio" aria-pressed="false">
+      <span class="equalizer" aria-hidden="true"></span>
+    </button>
+  </div>
+
+  <dialog id="radio" aria-labelledby="radio-title">
+    <div class="settings-form">
+      <header class="panel-header">
+        <h2 id="radio-title" tabindex="-1">Radio Pomodoro</h2>
+        <button id="close-radio" class="close-button" type="button" aria-label="Chiudi radio">×</button>
+      </header>
+      <div class="settings-body">
+        <p id="radio-hint"></p>
+        <div class="stations">
+          <button type="button" data-station="fm" aria-pressed="false">
+            <img width="74" height="74" alt="">
+            <span><strong>Pomodoro FM</strong><small>Mix synthwave e lo-fi</small>
+              <span class="on-air">In streaming</span>
+            </span>
+          </button>
+          <button type="button" data-station="pioggia" disabled aria-pressed="false">
+            <img width="74" height="74" alt="">
+            <span><strong>Pioggia</strong><small>Gocce sul vetro</small></span>
+          </button>
+          <button type="button" data-station="synth" disabled aria-pressed="false">
+            <img width="74" height="74" alt="">
+            <span><strong>Synthwave Chill</strong><small>Synth e ritmi lenti</small></span>
+          </button>
+          <button type="button" data-station="lofi" disabled aria-pressed="false">
+            <img width="74" height="74" alt="">
+            <span><strong>Lo-Fi Study</strong><small>Piano e beat morbidi</small></span>
+          </button>
+        </div>
+        <p id="radio-status" role="status" hidden></p>
+      </div>
+      <footer class="panel-footer">
+        <button id="radio-off" class="settings-button" type="button">Spegni radio</button>
+      </footer>
+    </div>
+  </dialog>
+
+  <dialog id="settings" aria-labelledby="settings-title">
+    <form id="settings-form" class="settings-form">
+      <header class="panel-header">
+        <h2 id="settings-title" tabindex="-1">Durate</h2>
+        <button id="close-settings" class="close-button" type="button" aria-label="Chiudi durate">×</button>
+      </header>
+      <div class="settings-body">
+        <fieldset class="presets">
+          <legend>Preset</legend>
+          <div class="preset-grid">
+            <button type="button" data-preset="classic"><strong>Classico</strong><span>25 / 5 min</span></button>
+            <button type="button" data-preset="long"><strong>Lungo</strong><span>50 / 10 min</span></button>
+            <button type="button" data-preset="short"><strong>Breve</strong><span>15 / 3 min</span></button>
+            <button type="button" data-preset="test"><strong>Prova</strong><span>1 / 1 min</span></button>
+          </div>
+        </fieldset>
+
+        <div class="duration-grid" id="duration-fields"></div>
+        <template id="duration-template">
+          <div class="duration-field">
+            <label></label>
+            <div class="stepper">
+              <button type="button" data-step="-1">−</button>
+              <input type="number" step="1" inputmode="numeric" required>
+              <button type="button" data-step="1">+</button>
+            </div>
+          </div>
+        </template>
+
+        <label class="auto-break">
+          <input type="checkbox" id="auto-break">
+          <span>Avvia le pause in automatico</span>
+        </label>
+        <p id="settings-note" class="settings-note" hidden>La durata attuale resta valida fino alla fine della fase.</p>
+        <fieldset class="presets alerts">
+          <legend>Prova i suoni</legend>
+          <div class="sound-tests">
+            <button type="button" data-sound="work">Fine lavoro</button>
+            <button type="button" data-sound="rest">Fine pausa</button>
+          </div>
+          <p class="settings-note" id="sound-status" role="status" hidden></p>
+          <p class="settings-note">Per sentire gli avvisi, tieni Pomodoro aperto in primo piano e il volume attivo.</p>
+        </fieldset>
+      </div>
+      <footer class="panel-footer">
+        <button type="submit" class="save-button">Salva durate</button>
+      </footer>
+    </form>
+  </dialog>
+</body>
+</html>

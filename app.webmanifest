@@ -1,0 +1,10 @@
+{
+  "name": "Pomodoro",
+  "short_name": "Pomodoro",
+  "start_url": "./",
+  "scope": "./",
+  "display": "standalone",
+  "background_color": "#120e23",
+  "theme_color": "#120e23",
+  "icons": [{ "src": "./pomodoro.png", "sizes": "512x512", "type": "image/png" }]
+}

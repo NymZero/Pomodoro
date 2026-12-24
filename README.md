@@ -22,6 +22,12 @@ During short and long breaks, the lock screen artwork switches to a turquoise mo
 
 Keep the page in the foreground with the volume up to hear end-of-session alerts. The static site does not send push notifications. Sessions are stored locally in the browser where you started them.
 
+## Privacy
+
+Pomodoro keeps the timer, display preferences and last station in your browser. The app has no analytics or accounts. GitHub Pages receives requests for the site and its assets, including audio. A content security policy limits page resources to the same origin and allows local audio blobs. The page omits the HTTP referrer.
+
+To clear saved preferences and sessions, remove site data for this origin in your browser. This may also remove data from other projects hosted on the same origin.
+
 ## Development
 
 Pomodoro uses HTML, CSS, and JavaScript. No build step is required. From the repository root, run

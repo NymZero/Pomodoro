@@ -42,7 +42,8 @@ export function createRadio({ refresh, setRunning, notify }) {
   let station, session, rounds, source, track, title;
   let waiting = false;
   let playRequested = false;
-  let endCheck, networkTimeout;
+  let endCheck, networkTimeout, signalTimeout;
+  let signalFor = null;
 
   function cover(id) {
     return './' + (id === 'fm' ? 'synth' : id) + '.png';
@@ -104,12 +105,12 @@ export function createRadio({ refresh, setRunning, notify }) {
   }
 
   function align() {
-    if (standalone || !source || !audio.readyState || audio.ended) return;
+    if (standalone || !source || !audio.readyState || audio.ended || session.status === 'ready') return;
     const elapsed = position();
     // Direct MP3 playback is also available on first load, before the
     // service worker controls the page, or if service workers are disabled.
     const target = direct ? (elapsed + firstFrame * .024) % audio.duration : elapsed;
-    if (audio.duration >= target && Math.abs(audio.currentTime - target) > 0.45) {
+    if (!signalFor && audio.duration >= target && Math.abs(audio.currentTime - target) > 0.45) {
       audio.currentTime = target;
     }
     media?.setPositionState?.({ duration: session.duration / 1000, position: elapsed, playbackRate: 1 });
@@ -155,6 +156,8 @@ export function createRadio({ refresh, setRunning, notify }) {
   function release() {
     clearTimeout(endCheck);
     clearTimeout(networkTimeout);
+    clearTimeout(signalTimeout);
+    signalFor = null;
     if (!source) return;
     display(null);
     audio.pause();
@@ -186,8 +189,40 @@ export function createRadio({ refresh, setRunning, notify }) {
     });
   }
 
+  // Use the already unlocked media element for the entire handoff, including
+  // when Web Audio is suspended. The next phase's clock is already running.
+  function signal(finished, state) {
+    if (!station || standalone || !source || session.status !== 'running') return false;
+    release();
+    session = state.session;
+    rounds = state.settings.rounds;
+    signalFor = { station, phase: session.phase, status: session.status, deadline: session.deadline };
+    source = finished === 'work' ? './fine-lavoro.wav' : './fine-pausa.wav';
+    audio.src = source;
+    actions(true);
+    // A stalled download must not leave the radio silent indefinitely.
+    signalTimeout = setTimeout(finishSignal, 8000);
+    play();
+    updatePanel();
+    describe();
+    return true;
+  }
+
+  function finishSignal() {
+    if (!signalFor) return;
+    release();
+    // Read the latest timer and station instead of resuming a stale track.
+    refresh();
+    updatePanel();
+  }
+
   function failed(error) {
     if (!source) return;
+    if (signalFor) {
+      finishSignal();
+      notify('Avviso audio non disponibile. Puoi provarlo in Durate.');
+      return;
+    }
     if (!direct && error.name !== 'NotAllowedError') {
       if (source.startsWith('blob:')) URL.revokeObjectURL(source);
       direct = true;
@@ -215,6 +250,15 @@ export function createRadio({ refresh, setRunning, notify }) {
     session = next;
     rounds = settings.rounds;
     if (!station) return;
+    if (signalFor) {
+      if (signalFor.station === station && signalFor.phase === session.phase
+          && signalFor.status === session.status && signalFor.deadline === session.deadline) {
+        describe();
+        return;
+      }
+      // The user paused, skipped, reset or switched stations during the cue.
+      release();
+    }
     if (session.status === 'running') standalone = false;
     const key = standalone ? station.id + '/solo' : [station.id, session.phase, session.duration].join('/');
     // Safari can wake up in another work phase with the same duration.
@@ -260,12 +304,12 @@ export function createRadio({ refresh, setRunning, notify }) {
   }
 
   audio.addEventListener('timeupdate', () => {
-    if (direct && !standalone && session.status === 'running' && Date.now() >= session.deadline) refresh();
+    if (!signalFor && direct && !standalone && session.status === 'running' && Date.now() >= session.deadline) refresh();
   });
   audio.addEventListener('loadedmetadata', align);
   audio.addEventListener('durationchange', align);
   audio.addEventListener('waiting', () => {
-    if (station?.id !== 'fm') return;
+    if (signalFor || station?.id !== 'fm') return;
     clearTimeout(networkTimeout);
     networkTimeout = setTimeout(() => {
       if (station?.id === 'fm' && !audio.paused && audio.readyState < 3) failed(new Error());
@@ -279,6 +323,8 @@ export function createRadio({ refresh, setRunning, notify }) {
   audio.addEventListener('pause', updatePanel);
   audio.addEventListener('error', () => { if (audio.error && audio.src === new URL(source, location.href).href) failed(audio.error); });
   audio.addEventListener('ended', () => {
+    if (!audio.ended) return;
+    if (signalFor) return finishSignal();
     if (!source || session.status !== 'running') return;
     // The device audio clock can run a little ahead of the timer clock.
     const left = session.deadline - Date.now();
@@ -307,5 +353,5 @@ export function createRadio({ refresh, setRunning, notify }) {
     choose(button);
   }));
   off.onclick = () => { turnOff(); dialog.close(); };
-  return sync;
+  return { sync, signal };
 }

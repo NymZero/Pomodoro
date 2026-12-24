@@ -3,7 +3,7 @@ import {
   remainingTime, restoreState, settleSession, startSession,
 } from './timer.js?v=2';
 import { enableSound, playSound } from './suoni.js';
-import { createRadio } from './radio.js?v=2';
+import { createRadio } from './radio.js?v=3';
 
 const STORAGE_KEY = 'tempo-pomodoro-v1';
 const DECORATIONS_KEY = 'tempo-decorazioni';
@@ -107,7 +107,7 @@ function persist() {
 }
 
 let state = readState() ?? restoreState({ settings: DEFAULT_SETTINGS });
-const syncRadio = createRadio({ refresh: () => sync(true), setRunning, notify });
+const radio = createRadio({ refresh: () => sync(true), setRunning, notify });
 if (state.session.status === 'running' && state.session.deadline > Date.now()) {
   byId('enable-sound').hidden = false;
 }
@@ -187,7 +187,7 @@ function render(now = Date.now()) {
     }));
   }
 
-  syncRadio(state);
+  radio.sync(state);
   clearTimeout(tick);
   if (session.status === 'running' && !document.hidden) {
     const untilNextSecond = remaining % 1000 || 1000;
@@ -217,8 +217,11 @@ function sync(refresh = false) {
     } else {
       notify(next.phase === 'work' ? 'Pausa finita. Si riparte?' : 'Lavoro finito. È ora della pausa.');
     }
-    if (!document.hidden && now - transition < 5000) {
-      playSound(next.phase === 'work' ? 'rest' : 'work').then(played => {
+    const recent = now - transition < 5000;
+    const finished = next.phase === 'work' ? 'rest' : 'work';
+    const onRadio = recent && radio.signal(finished, state);
+    if (recent && !onRadio && !document.hidden) {
+      playSound(finished).then(played => {
         if (!played) byId('enable-sound').hidden = false;
       }).catch(() => notify('Audio non disponibile. Riprova da Durate.'));
     }

@@ -18,6 +18,8 @@ On iPhone, open the site in Safari and choose **Share → Add to Home Screen** f
 
 Pomodoro FM plays nine instrumental tracks in rotation. On GitHub Pages, the player starts with a small section of the mix. A complete rotation uses about 24 MB. While the radio is playing, your device’s media controls may show the current phase and timer progress. Support varies by browser and operating system.
 
+During short and long breaks, the lock screen artwork switches to a turquoise moonlit scene. The station cover returns when the next focus session starts. The operating system chooses the background color and may keep the previous tint.
+
 Keep the page in the foreground with the volume up to hear end-of-session alerts. The static site does not send push notifications. Sessions are stored locally in the browser where you started them.
 
 ## Development

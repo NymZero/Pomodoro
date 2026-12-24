@@ -45,6 +45,8 @@ export function createRadio({ refresh, setRunning, notify }) {
   let playRequested = false;
   let endCheck, networkTimeout, signalTimeout;
   let signalFor = null;
+  const breakCover = new URL('./pausa.png', import.meta.url).href;
+  let upcomingCover;
 
   function cover(id) {
     return './' + (id === 'fm' ? 'synth' : id) + '.png';
@@ -148,10 +150,11 @@ export function createRadio({ refresh, setRunning, notify }) {
     const next = standalone ? 'Radio Pomodoro'
       : PHASES[session.phase].label + ' · Pomodoro ' + index + ' di ' + rounds;
     if (title !== next && window.MediaMetadata) {
+      const onBreak = !standalone && (session.phase === 'rest' || session.phase === 'longRest');
+      const artwork = onBreak ? breakCover : new URL(cover(station.id), location.href).href;
       media.metadata = new MediaMetadata({
         title: next, artist: station.name, album: 'Radio Pomodoro',
-        artwork: [{ src: new URL(cover(station.id), location.href).href,
-          sizes: '1254x1254', type: 'image/png' }],
+        artwork: [{ src: artwork, sizes: '1254x1254', type: 'image/png' }],
       });
       title = next;
     }
@@ -336,6 +339,12 @@ export function createRadio({ refresh, setRunning, notify }) {
     if (!source || playing || audio.paused || audio.ended || audio.seeking || audio.readyState < 2) return;
     playing = true;
     clearTimeout(networkTimeout);
+    // Warm the next cover only after audio starts, before iOS suspends the page.
+    if (media && !upcomingCover && !standalone && !signalFor && session.phase === 'work') {
+      upcomingCover = new Image();
+      upcomingCover.fetchPriority = 'low';
+      upcomingCover.src = breakCover;
+    }
     updatePanel();
     describe();
   }
